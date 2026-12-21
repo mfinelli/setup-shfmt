@@ -19,11 +19,10 @@ import * as exec from "@actions/exec";
 import * as https from "https";
 import * as io from "@actions/io";
 import * as os from "os";
-import * as fs from "fs";
-import * as tc from "@actions/tool-cache";
 import * as path from "path";
+import * as tc from "@actions/tool-cache";
 
-import { extractVersionFromUrl } from "./util";
+import { extractVersionFromUrl, getArtifactName } from "./util.js";
 
 const URLBASE = "https://github.com/mvdan/sh";
 
@@ -59,40 +58,29 @@ async function run(): Promise<void> {
       core.info("Downloading shfmt version " + version + " from " + latestUrl);
     }
 
-    let url = `${URLBASE}/releases/download/v${version}`;
-    let binName = "shfmt";
-    let platform;
+    const artifact = getArtifactName(version, process.platform, process.arch);
+    const binName = process.platform === "win32" ? "shfmt.exe" : "shfmt";
 
-    if (process.platform === "win32") {
-      platform = "windows";
-      binName += ".exe";
-    } else if (process.platform === "darwin") {
-      platform = "darwin";
-    } else {
-      platform = "linux";
+    const binPath = path.join(os.homedir(), "bin");
+    const binFilePath = path.join(binPath, binName);
+
+    await io.mkdirP(binPath);
+    // downloadTool refuses to overwrite, so a repeated invocation in the same
+    // job would otherwise fail.
+    await io.rmRF(binFilePath);
+    // Downloading straight to the destination avoids moving the file, which
+    // fails on windows because RUNNER_TEMP is on a different drive than the
+    // user's home directory.
+    await tc.downloadTool(
+      `${URLBASE}/releases/download/v${version}/${artifact}`,
+      binFilePath,
+    );
+
+    if (process.platform !== "win32") {
+      await exec.exec("chmod", ["+x", binFilePath]);
     }
 
-    let artifact = `shfmt_v${version}_${platform}_amd64`;
-
-    if (process.platform === "win32") {
-      artifact += ".exe";
-    }
-
-    if (process.platform === "win32") {
-      core.info("We're doing the thing...");
-      const shfmtPath = await tc.downloadTool(`${url}/${artifact}`);
-      core.info(`Download path: ${shfmtPath}`);
-      core.info(`Basename: ${path.basename(shfmtPath)}`);
-      io.mv(shfmtPath, path.join(path.dirname(shfmtPath), "shfmt.exe"));
-      core.addPath(shfmtPath);
-    } else {
-      const binPath = `${os.homedir}/bin`;
-      await io.mkdirP(binPath);
-      const shfmtPath = await tc.downloadTool(`${url}/${artifact}`);
-      await io.mv(shfmtPath, `${binPath}/${binName}`);
-      exec.exec("chmod", ["+x", `${binPath}/${binName}`]);
-      core.addPath(binPath);
-    }
+    core.addPath(binPath);
   } catch (error) {
     if (error instanceof Error) {
       core.setFailed(error.message);
