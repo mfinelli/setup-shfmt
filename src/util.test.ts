@@ -14,11 +14,36 @@
  * limitations under the License.
  */
 
-import { extractVersionFromUrl } from "./util.js";
+import { extractVersionFromUrl, getArtifactName } from "./util.js";
 
 describe("extractVersionFromUrl", () => {
   test("returns the expected version", () => {
     let url = "https://github.com/mvdan/sh/releases/tag/v3.3.1";
     expect(extractVersionFromUrl(url)).toBe("3.3.1");
+  });
+});
+
+describe("getArtifactName", () => {
+  test.each([
+    ["linux", "x64", "shfmt_v3.15.0_linux_amd64"],
+    ["linux", "arm64", "shfmt_v3.15.0_linux_arm64"],
+    ["darwin", "x64", "shfmt_v3.15.0_darwin_amd64"],
+    ["darwin", "arm64", "shfmt_v3.15.0_darwin_arm64"],
+    ["win32", "x64", "shfmt_v3.15.0_windows_amd64.exe"],
+    // shfmt has no windows arm64 build; windows on arm runs the amd64 one.
+    ["win32", "arm64", "shfmt_v3.15.0_windows_amd64.exe"],
+  ])("returns the asset for %s %s", (platform, arch, expected) => {
+    expect(getArtifactName("3.15.0", platform, arch)).toBe(expected);
+  });
+
+  test.each([
+    // No GitHub-hosted runners exist for these, so they are not supported.
+    ["linux", "ia32"],
+    ["linux", "arm"],
+    ["win32", "ia32"],
+    ["freebsd", "x64"],
+    ["linux", "ppc64"],
+  ])("throws for unsupported %s %s", (platform, arch) => {
+    expect(() => getArtifactName("3.15.0", platform, arch)).toThrow();
   });
 });
