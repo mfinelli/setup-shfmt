@@ -21,7 +21,7 @@ import * as io from "@actions/io";
 import * as os from "os";
 import * as tc from "@actions/tool-cache";
 
-import { extractVersionFromUrl } from "./util";
+import { extractVersionFromUrl } from "./util.js";
 
 const URLBASE = "https://github.com/mvdan/sh";
 
