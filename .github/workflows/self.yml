@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-26.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -25,9 +25,8 @@ jobs:
         run: pnpm install && pnpm run build && pnpm run package
 
       - uses: ./
-      - if: ${{ matrix.os == 'windows-latest' }}
-        run: shfmt.exe -d test.bash
-      - if: ${{ matrix.os != 'windows-latest' }}
+      - name: Check formatting
+        shell: bash
         run: shfmt -d test.bash
 
   fixed:
@@ -35,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-26.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -54,7 +53,6 @@ jobs:
       - uses: ./
         with:
           shfmt-version: 3.3.1
-      - if: ${{ matrix.os == 'windows-latest' }}
-        run: shfmt.exe -d test.bash
-      - if: ${{ matrix.os != 'windows-latest' }}
+      - name: Check formatting
+        shell: bash
         run: shfmt -d test.bash

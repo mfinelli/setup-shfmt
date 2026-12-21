@@ -33644,12 +33644,12 @@ function cp(source_1, dest_1) {
  */
 function mv(source_1, dest_1) {
     return io_awaiter(this, arguments, void 0, function* (source, dest, options = {}) {
-        if (yield exists(dest)) {
+        if (yield ioUtil.exists(dest)) {
             let destExists = true;
-            if (yield isDirectory(dest)) {
+            if (yield ioUtil.isDirectory(dest)) {
                 // If dest is directory copy src into dest
-                dest = __WEBPACK_EXTERNAL_MODULE_path_join__(dest, __WEBPACK_EXTERNAL_MODULE_path_basename__(source));
-                destExists = yield exists(dest);
+                dest = io_path.join(dest, io_path.basename(source));
+                destExists = yield ioUtil.exists(dest);
             }
             if (destExists) {
                 if (options.force == null || options.force) {
@@ -33660,8 +33660,8 @@ function mv(source_1, dest_1) {
                 }
             }
         }
-        yield mkdirP(__WEBPACK_EXTERNAL_MODULE_path_dirname__(dest));
-        yield rename(source, dest);
+        yield mkdirP(io_path.dirname(dest));
+        yield ioUtil.rename(source, dest);
     });
 }
 /**
@@ -35748,6 +35748,46 @@ function _unique(values) {
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Only architectures that GitHub actually provides hosted runners for are
+// listed here.
+const PLATFORMS = {
+    darwin: {
+        name: "darwin",
+        extension: "",
+        arches: { arm64: "arm64", x64: "amd64" },
+    },
+    linux: {
+        name: "linux",
+        extension: "",
+        arches: { arm64: "arm64", x64: "amd64" },
+    },
+    win32: {
+        name: "windows",
+        extension: ".exe",
+        // shfmt does not publish a windows arm64 build; the amd64 build runs
+        // under the x64 emulation that windows 11 on arm provides.
+        arches: { arm64: "amd64", x64: "amd64" },
+    },
+};
+/**
+ * Returns the release asset name for the given version, platform and
+ * architecture.
+ *
+ * @param version The shfmt version without the leading "v"
+ * @param platform The value of process.platform
+ * @param arch The value of process.arch
+ */
+function getArtifactName(version, platform, arch) {
+    const target = PLATFORMS[platform];
+    if (target === undefined) {
+        throw new Error(`Unsupported platform: ${platform}`);
+    }
+    const archName = target.arches[arch];
+    if (archName === undefined) {
+        throw new Error(`Unsupported architecture on ${platform}: ${arch}`);
+    }
+    return `shfmt_v${version}_${target.name}_${archName}${target.extension}`;
+}
 function extractVersionFromUrl(url) {
     const regex = /^https:\/\/github\.com\/mvdan\/sh\/releases\/tag\/v(.*)$/;
     const match = url.match(regex);
@@ -35782,6 +35822,7 @@ function extractVersionFromUrl(url) {
 
 
 
+
 const URLBASE = "https://github.com/mvdan/sh";
 async function getLatestVersionUrl() {
     return new Promise((resolve, reject) => {
@@ -35807,28 +35848,21 @@ async function run() {
             version = extractVersionFromUrl(latestUrl);
             info("Downloading shfmt version " + version + " from " + latestUrl);
         }
-        let url = `${URLBASE}/releases/download/v${version}`;
-        let binName = "shfmt";
-        let platform;
-        if (process.platform === "win32") {
-            platform = "windows";
-            binName += ".exe";
-        }
-        else if (process.platform === "darwin") {
-            platform = "darwin";
-        }
-        else {
-            platform = "linux";
-        }
-        let artifact = `shfmt_v${version}_${platform}_amd64`;
-        if (process.platform === "win32") {
-            artifact += ".exe";
-        }
-        const binPath = `${__WEBPACK_EXTERNAL_MODULE_os_homedir__}/bin`;
+        const artifact = getArtifactName(version, process.platform, process.arch);
+        const binName = process.platform === "win32" ? "shfmt.exe" : "shfmt";
+        const binPath = __WEBPACK_EXTERNAL_MODULE_path_join__(__WEBPACK_EXTERNAL_MODULE_os_homedir__(), "bin");
+        const binFilePath = __WEBPACK_EXTERNAL_MODULE_path_join__(binPath, binName);
         await mkdirP(binPath);
-        const shfmtPath = await downloadTool(`${url}/${artifact}`);
-        await mv(shfmtPath, `${binPath}/${binName}`);
-        exec("chmod", ["+x", `${binPath}/${binName}`]);
+        // downloadTool refuses to overwrite, so a repeated invocation in the same
+        // job would otherwise fail.
+        await rmRF(binFilePath);
+        // Downloading straight to the destination avoids moving the file, which
+        // fails on windows because RUNNER_TEMP is on a different drive than the
+        // user's home directory.
+        await downloadTool(`${URLBASE}/releases/download/v${version}/${artifact}`, binFilePath);
+        if (process.platform !== "win32") {
+            await exec("chmod", ["+x", binFilePath]);
+        }
         addPath(binPath);
     }
     catch (error) {
