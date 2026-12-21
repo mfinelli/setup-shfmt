@@ -1,5 +1,6 @@
 ---
 minimumReleaseAge: 4320 # 3 days
 
-ignoredBuiltDependencies:
-  - unrs-resolver
+allowBuilds:
+  '@parcel/watcher': false
+  unrs-resolver: false
