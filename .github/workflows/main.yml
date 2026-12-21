@@ -4,7 +4,7 @@ on: [push, pull_request]
 
 jobs:
   main:
-    name: prettier / jest
+    name: prettier / vitest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
