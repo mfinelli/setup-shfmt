@@ -1,6 +1,6 @@
 {
   "name": "setup-shfmt",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "description": "GitHub action to setup shfmt",
   "main": "lib/index.js",
   "type": "module",

@@ -1,5 +1,9 @@
 # setup-shfmt changelog
 
+## v5.0.0 (2026/12/21)
+
+Add proper support for windows and ARM64 runners
+
 ## v4.0.1 (2025/09/24)
 
 Switch internal tooling to use `pnpm` and update dependencies
